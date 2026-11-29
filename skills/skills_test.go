@@ -93,6 +93,22 @@ func TestCatalogManifest(t *testing.T) {
 	}
 }
 
+// TestEmbeddedFilesUseLFLineEndings guards the bytes the digests are computed
+// from. Without the eol=lf rule in .gitattributes, a checkout on Windows turns
+// the line endings into CRLF and the server publishes content that differs from
+// the upstream skill.
+func TestEmbeddedFilesUseLFLineEndings(t *testing.T) {
+	catalog, err := Catalog()
+	if err != nil {
+		t.Fatalf("Catalog error: %v", err)
+	}
+	for _, file := range catalog[0].Files {
+		if strings.Contains(file.Content(), "\r") {
+			t.Errorf("%s contains carriage returns: check the eol=lf rule in .gitattributes", file.Path)
+		}
+	}
+}
+
 func TestResources(t *testing.T) {
 	catalog, err := Catalog()
 	if err != nil {

@@ -3,26 +3,38 @@
 # Vendors the Terramate agent skill from terramate-io/agent-skills at a pinned tag
 # into skills/, where it is embedded into the server binary and served over MCP.
 #
-# Usage: scripts/sync-skills.sh <tag>      (for example: scripts/sync-skills.sh v1.2.1)
+# Usage:
+#   scripts/sync-skills.sh <tag>            replace skills/ with the content of the tag
+#   scripts/sync-skills.sh --check <tag>    compare skills/ with the tag, change nothing
+#
+# Example: scripts/sync-skills.sh v1.2.1
 #
 # Only the skill's SKILL.md and rules/*.md are copied. AGENTS.md is a generated
 # concatenation of the rules and is left out on purpose. The script fails when
 # the skill contains anything else, so that no file is dropped unnoticed.
 #
-# The new content is staged first and replaces the old content only when every
-# check has passed. A failed run leaves skills/ as it was.
+# The new content is prepared in a temporary directory first. In sync mode it
+# replaces the old content only when every check has passed, so a failed run
+# leaves skills/ as it was. In check mode skills/ is never written to.
 
 set -euo pipefail
 
 REPO="terramate-io/agent-skills"
 SKILL="terramate-best-practices"
-TAG="${1:?usage: scripts/sync-skills.sh <tag>}"
+
+mode="sync"
+if [[ "${1:-}" == "--check" ]]; then
+  mode="check"
+  shift
+fi
+TAG="${1:?usage: scripts/sync-skills.sh [--check] <tag>}"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dest="${root}/skills/${SKILL}"
+source_file="${root}/skills/SOURCE"
 tmp="$(mktemp -d)"
-stage="${root}/skills/.${SKILL}.staged"
-trap 'rm -rf "${tmp}" "${stage}"' EXIT
+sibling="${root}/skills/.${SKILL}.staged"
+trap 'rm -rf "${tmp}" "${sibling}"' EXIT
 
 curl --fail --silent --show-error --location \
   "https://codeload.github.com/${REPO}/tar.gz/refs/tags/${TAG}" \
@@ -63,21 +75,44 @@ if [[ -z "${commit}" ]]; then
   exit 1
 fi
 
-rm -rf "${stage}"
+stage="${tmp}/stage"
 mkdir -p "${stage}/rules"
 cp "${src}/SKILL.md" "${stage}/SKILL.md"
 cp "${rules[@]}" "${stage}/rules/"
 
-rm -rf "${dest}"
-mv "${stage}" "${dest}"
-
-cat > "${root}/skills/SOURCE" <<META
+cat > "${tmp}/SOURCE" <<META
 repository: https://github.com/${REPO}
 tag: ${TAG}
 commit: ${commit}
 skill: ${SKILL}
 license: MIT
 META
+
+if [[ "${mode}" == "check" ]]; then
+  failed=0
+  if ! diff -r "${stage}" "${dest}"; then
+    echo "error: skills/${SKILL} differs from ${REPO}@${TAG}" >&2
+    failed=1
+  fi
+  if ! diff "${tmp}/SOURCE" "${source_file}"; then
+    echo "error: skills/SOURCE does not describe ${REPO}@${TAG}" >&2
+    failed=1
+  fi
+  if [[ "${failed}" -ne 0 ]]; then
+    echo "Run 'make skills/sync' and commit the result." >&2
+    exit 1
+  fi
+  echo "skills/${SKILL} matches ${REPO}@${TAG} (${commit:0:12})"
+  exit 0
+fi
+
+# Sync: copy next to the destination first, then swap, so that the destination
+# is never left half written.
+rm -rf "${sibling}"
+cp -R "${stage}" "${sibling}"
+rm -rf "${dest}"
+mv "${sibling}" "${dest}"
+cp "${tmp}/SOURCE" "${source_file}"
 
 count="$(find "${dest}" -type f | wc -l | tr -d ' ')"
 echo "Vendored ${SKILL} from ${REPO}@${TAG} (${commit:0:12}): ${count} files"

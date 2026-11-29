@@ -48,7 +48,7 @@
 ### Skill Commands
 
 - `make skills/sync` - Vendor the `terramate-best-practices` skill from `terramate-io/agent-skills` at the tag set in `AGENT_SKILLS_VERSION` (Makefile) into `skills/`
-- `make skills/check` - Check that `skills/` matches the pinned tag (needs network)
+- `make skills/check` - Check that `skills/` matches the pinned tag, without changing it (needs network)
 
 ### Utility Commands
 - `make info` - Display build and Docker information

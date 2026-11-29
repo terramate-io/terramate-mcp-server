@@ -174,9 +174,8 @@ skills/sync: ## Vendor the Terramate agent skill at AGENT_SKILLS_VERSION into sk
 	@./scripts/sync-skills.sh $(AGENT_SKILLS_VERSION)
 	@echo "✅ Skills vendored from agent-skills $(AGENT_SKILLS_VERSION)"
 
-skills/check: skills/sync ## Check that skills/ matches agent-skills at AGENT_SKILLS_VERSION (needs network)
-	@git diff --exit-code -- skills/ || (echo "❌ skills/ differs from agent-skills $(AGENT_SKILLS_VERSION). Commit the result of 'make skills/sync'" && exit 1)
-	@test -z "$$(git status --porcelain -- skills/terramate-best-practices skills/SOURCE)" || (echo "❌ skills/ has uncommitted or untracked files after the sync" && exit 1)
+skills/check: ## Check that skills/ matches agent-skills at AGENT_SKILLS_VERSION without changing it (needs network)
+	@./scripts/sync-skills.sh --check $(AGENT_SKILLS_VERSION)
 	@echo "✅ skills/ matches agent-skills $(AGENT_SKILLS_VERSION)"
 
 ## Install targets

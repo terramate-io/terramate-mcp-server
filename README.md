@@ -879,7 +879,7 @@ To update the skill, change `AGENT_SKILLS_VERSION` in the `Makefile` to the new 
 make skills/sync
 ```
 
-Do not edit the files below `skills/terramate-best-practices/` by hand. `make skills/check` verifies that the committed files still match the pinned tag.
+Do not edit the files below `skills/terramate-best-practices/` by hand. `make skills/check` verifies that the files still match the pinned tag, without changing them. `.gitattributes` keeps their line endings at LF on every platform, because the published digests are computed from these bytes.
 
 ---
 
