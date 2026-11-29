@@ -1,0 +1,5 @@
+repository: https://github.com/terramate-io/agent-skills
+tag: v1.2.1
+commit: dc26447a4c493b5fb5f66eb9d84729c27775f0a9
+skill: terramate-best-practices
+license: MIT
