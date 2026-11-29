@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Serve the `terramate-best-practices` agent skill through the MCP Skills extension (`io.modelcontextprotocol/skills`): `skills/list` and `skills/get` return the skill with a manifest of SHA-256 digests, and the files are read as `skill://terramate-best-practices/...` resources
+- Embed the skill (`SKILL.md` and 24 rule files) in the binary, vendored from `terramate-io/agent-skills` v1.2.1
+- Add `make skills/sync` to update the vendored skill from a pinned `agent-skills` tag, and `make skills/check` to verify it
+- Add support for MCP protocol revision `2026-07-28`, including `server/discover`. Earlier revisions keep working
+
+### Changed
+- Upgrade `mark3labs/mcp-go` from v0.42.0 to v1.6.0. Visible effects: `initialize` now negotiates `2025-11-25` when the client asks for it, `resources/templates/list` returns an empty list instead of "method not found", and responses to requests sent in quick succession can arrive in a different order than the requests
+- Require Go 1.25.5 or later to build
+
+### Fixed
+- Fix the server not exiting when the MCP client closes stdin. Requests that are still running at that point are answered first
+- Document `tmc_get_stack_preview_logs` and `tmc_get_deployment_logs` in the README, and correct the tool count
+
 ## [0.0.7] - 2026-11-05
 
 ### Added

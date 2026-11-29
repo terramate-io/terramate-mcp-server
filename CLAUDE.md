@@ -11,6 +11,7 @@ This is the Terramate MCP Server - a Model Context Protocol server that integrat
 - `cmd/terramate-mcp-server/` hosts the CLI entrypoint that wires flags, creates the server, and handles shutdown.
 - `sdk/terramate/` contains the Terramate Cloud API client SDK with services for Stacks, Drifts, Deployments, ReviewRequests, Previews, Resources, and Memberships.
 - `tools/` groups MCP tool handlers; for example see `tools/tmc` for all Terramate Cloud specific tools.
+- `skills/` embeds the `terramate-best-practices` agent skill and serves it as MCP resources and through the MCP Skills extension (`skills/list`, `skills/get`). The SDK cannot dispatch these two methods, so `cmd/terramate-mcp-server/stdio.go` answers them in front of the SDK's stdio transport. The content below `skills/terramate-best-practices/` is vendored from `terramate-io/agent-skills` with `make skills/sync`; never edit it by hand.
 - `types/` defines shared interfaces and structs used across the project.
 
 ## Build, Test, and Development Commands
@@ -56,6 +57,11 @@ This is the Terramate MCP Server - a Model Context Protocol server that integrat
 - `make docker/build` - Build Docker image tagged with version and latest
 - `make docker/push` - Push Docker image to registry (requires GITHUB_TOKEN and GITHUB_USER)
 - `make docker/login` - Login to GitHub Container Registry
+
+### Skill Commands
+
+- `make skills/sync` - Vendor the `terramate-best-practices` skill from `terramate-io/agent-skills` at the tag set in `AGENT_SKILLS_VERSION` (Makefile) into `skills/`
+- `make skills/check` - Check that `skills/` matches the pinned tag (needs network)
 
 ### Utility Commands
 
@@ -571,6 +577,16 @@ When adding new MCP tools:
 5. Add comprehensive tests in `tools/tmc/toolname_test.go`
 6. Register tool in `tools/handlers.go`
 7. Document use cases in `README.md`
+
+## Agent Skills
+
+The server serves the `terramate-best-practices` skill through the MCP Skills extension (`io.modelcontextprotocol/skills`).
+
+- The skill content in `skills/terramate-best-practices/` is vendored. Never edit it by hand: the manifest digests are computed from the embedded bytes, and a host rejects content that does not match. Fix content in `terramate-io/agent-skills`, release it there, then set `AGENT_SKILLS_VERSION` in the `Makefile` and run `make skills/sync`.
+- Only this one skill is vendored. Do not add the Terraform skill or the generated `AGENTS.md` from that repository.
+- `skills/skills.go` builds the catalog and the MCP resources. `skills/extension.go` answers `skills/list` and `skills/get`.
+- The MCP SDK cannot dispatch methods it does not know. `cmd/terramate-mcp-server/stdio.go` therefore answers the two extension methods in front of the SDK's stdio transport and forwards every other message unchanged. Replace this filter when the SDK supports the extension or custom methods.
+- The filter must never log message content: requests can carry tool arguments.
 
 ## Documentation
 

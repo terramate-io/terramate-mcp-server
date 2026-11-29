@@ -14,14 +14,15 @@ This server enables natural language interactions with your Terramate Cloud orga
 - 🔍 **Drift Detection** - View drift runs and retrieve terraform plan outputs for AI-assisted reconciliation
 - 🔀 **Pull Request Integration** - Review terraform plans for all stacks in PRs/MRs before merging
 - 🚢 **Deployment Tracking** - Monitor CI/CD deployments, view terraform apply output, debug failures
-- 🛠️ **MCP Tools** - 13 production-ready tools for Terramate Cloud operations
+- 🛠️ **MCP Tools** - 15 production-ready tools for Terramate Cloud operations
 - 📦 **Stack Resources** - List and filter resources per stack (plan/state) by status, type, provider, and more
+- 🧠 **Terramate Skill** - Serves the `terramate-best-practices` agent skill as MCP resources, so assistants write valid Terramate configuration
 
 ## Installation
 
 ### Prerequisites
 
-- Go 1.25.0 or later
+- Go 1.25.5 or later
 - A [Terramate Cloud](https://cloud.terramate.io) account
 - Authentication credentials:
   - **Recommended**: Run `terramate cloud login` (self-service, no admin required)
@@ -666,6 +667,31 @@ Assistant: *finds review_request_id, calls tmc_get_review_request*
 Result: All stack plans with full terraform output for AI analysis
 ```
 
+#### `tmc_get_stack_preview_logs`
+
+Retrieves the raw terraform command output of a stack preview, for analyzing failed or running plans in a pull request.
+
+**Required Parameters:**
+
+- `organization_uuid` (string) - Organization UUID
+- `stack_preview_id` (number) - Stack Preview ID from `tmc_get_review_request`
+
+**Optional Parameters:**
+
+- `channel` (string) - Filter by channel: `stdout` or `stderr`
+- `page` (number) - Page number for pagination
+- `per_page` (number) - Number of log lines per page
+
+**Returns:** Paginated log lines, each with `log_line`, `timestamp`, `channel` and `message`.
+
+**Example:**
+
+```
+User: "Why did the plan for stack preview 512 fail?"
+Assistant: *calls tmc_get_stack_preview_logs with channel="stderr"*
+Result: Terraform error output for AI analysis
+```
+
 ---
 
 ### Deployment Management
@@ -726,6 +752,32 @@ Assistant: *calls tmc_get_stack_deployment*
 Result: Full terraform apply output and deployment details
 ```
 
+#### `tmc_get_deployment_logs`
+
+Retrieves the raw terraform apply or destroy output of a stack deployment, for analyzing failed or running deployments.
+
+**Required Parameters:**
+
+- `organization_uuid` (string) - Organization UUID
+- `stack_id` (number) - Stack ID from the deployment
+- `deployment_uuid` (string) - Deployment UUID from the stack deployment object
+
+**Optional Parameters:**
+
+- `channel` (string) - Filter by channel: `stdout` or `stderr`
+- `page` (number) - Page number for pagination
+- `per_page` (number) - Number of log lines per page
+
+**Returns:** Paginated log lines, each with `log_line`, `timestamp`, `channel` and `message`.
+
+**Example:**
+
+```
+User: "Show me the errors of the failed deployment of stack 42"
+Assistant: *calls tmc_get_deployment_logs with channel="stderr"*
+Result: Terraform apply error output for AI analysis
+```
+
 ---
 
 ### Stack Resources
@@ -783,6 +835,51 @@ User: "Get details for resource f1c9ecfe-1a45-499b-ab6d-1aa0a8ea2f95"
 Assistant: *calls tmc_get_resource*
 Result: Resource with descriptor and optional state details
 ```
+
+---
+
+## Agent Skills
+
+The server embeds the [`terramate-best-practices`](https://github.com/terramate-io/agent-skills/tree/main/skills/terramate-best-practices) agent skill and serves it through the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (`io.modelcontextprotocol/skills`). The skill teaches an assistant how to write Terramate CLI, Cloud and Catalyst configuration: stacks, orchestration, code generation, CI/CD workflows, bundles and components.
+
+| Resource | Content |
+|----------|---------|
+| `skill://terramate-best-practices/SKILL.md` | Skill entry point: when to apply it, core facts, and an index of all rules |
+| `skill://terramate-best-practices/rules/<rule>.md` | One rule each, with an incorrect and a correct example (24 rules) |
+
+How a host finds and loads the skill:
+
+| Method | Purpose |
+|--------|---------|
+| `server/discover` | Declares the `io.modelcontextprotocol/skills` extension next to the `resources` capability |
+| `skills/list` | Returns the skill with its frontmatter and a manifest of all 25 files, each with its SHA-256 digest and size |
+| `skills/get` | Returns the same entry for `skill://terramate-best-practices/SKILL.md` |
+| `resources/read` | Returns one file. The content matches the digest in the manifest |
+
+Hosts that support the extension list the skill on their own and verify each file against the manifest before loading it. The extension is specified for protocol revision `2026-07-28`. The server declares it and answers both methods on older revisions as well, and any client can list and read the files as ordinary MCP resources. All resources have the MIME type `text/markdown`.
+
+An assistant reads `SKILL.md` first and then only the rule files it needs, for example:
+
+```
+User: "Add a new Terramate stack for the staging VPC"
+Assistant: *reads skill://terramate-best-practices/SKILL.md*
+Assistant: *reads skill://terramate-best-practices/rules/cli-stack-config.md*
+Result: A stack block with id, name, tags and ordering that Terramate accepts
+```
+
+Notes:
+
+- The content is vendored from a pinned tag of [terramate-io/agent-skills](https://github.com/terramate-io/agent-skills) and compiled into the binary. No network access is needed to read it. `skills/SOURCE` records the tag and the commit it points at.
+- Only the Terramate skill is served. The repository's `AGENTS.md`, a generated concatenation of the rules, is left out.
+- `resources/directory/read`, an optional part of the extension, is not implemented. The manifest already lists every file.
+
+To update the skill, change `AGENT_SKILLS_VERSION` in the `Makefile` to the new tag, run the sync and commit the result:
+
+```bash
+make skills/sync
+```
+
+Do not edit the files below `skills/terramate-best-practices/` by hand. `make skills/check` verifies that the committed files still match the pinned tag.
 
 ---
 
@@ -1290,7 +1387,8 @@ make fmt
 ├── cmd/
 │   └── terramate-mcp-server/    # Main server entry point
 │       ├── main.go              # CLI setup and configuration
-│       └── server.go            # MCP server implementation
+│       ├── server.go            # MCP server implementation
+│       └── stdio.go             # stdio transport, answers the Skills extension methods
 ├── sdk/
 │   └── terramate/               # Terramate Cloud API client
 │       ├── client.go            # HTTP client with retries
@@ -1313,6 +1411,13 @@ make fmt
 │       ├── deployments.go       # Deployment tracking tools
 │       ├── previews.go          # Stack preview logs tool
 │       └── resources.go         # Stack resources tools
+├── skills/
+│   ├── skills.go                # Embeds the skill and serves it as MCP resources
+│   ├── extension.go             # skills/list and skills/get of the MCP Skills extension
+│   ├── SOURCE                   # Tag the skill was vendored from
+│   └── terramate-best-practices/  # Vendored skill (SKILL.md and rules/)
+├── scripts/
+│   └── sync-skills.sh           # Vendors the skill from terramate-io/agent-skills
 ├── internal/
 │   └── version/                 # Version and user agent
 └── Makefile                     # Build automation
@@ -1322,11 +1427,19 @@ make fmt
 
 ### Graceful Shutdown
 
-The MCP server handles `SIGINT` and `SIGTERM` signals gracefully:
+The MCP server shuts down when it receives `SIGINT` or `SIGTERM`, or when the MCP client closes the server's standard input:
 
 1. Stops accepting new requests
 2. Waits up to 30 seconds for in-flight requests to complete
 3. Logs shutdown status
+
+When the client closes standard input, requests that are still running are answered first, for up to 30 seconds, before the server exits.
+
+### Protocol Support
+
+The server speaks MCP over stdio and is built on [mcp-go](https://github.com/mark3labs/mcp-go) v1.6.0. It supports the protocol revisions `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`. Clients on `2026-07-28` discover it with `server/discover`, earlier clients with `initialize`.
+
+Besides tools, the server declares the `resources` capability and the `io.modelcontextprotocol/skills` extension, see [Agent Skills](#agent-skills). The SDK has no support for the two methods of that extension, so `cmd/terramate-mcp-server/stdio.go` answers `skills/list` and `skills/get` in front of the SDK's stdio transport and passes every other message on unchanged.
 
 ## SDK Documentation
 

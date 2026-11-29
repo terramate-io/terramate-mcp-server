@@ -4,6 +4,7 @@
 - `cmd/terramate-mcp-server/` hosts the CLI entrypoint that wires flags, creates the server, and handles shutdown.
 - `sdk/terramate/` contains the Terramate Cloud API client SDK with services for Stacks, Drifts, Deployments, ReviewRequests, Previews, Resources, and Memberships.
 - `tools/` groups MCP tool handlers; for example see `tools/tmc` for all Terramate Cloud specific tools.
+- `skills/` embeds the `terramate-best-practices` agent skill and serves it as MCP resources and through the MCP Skills extension (`skills/list`, `skills/get`). The SDK cannot dispatch these two methods, so `cmd/terramate-mcp-server/stdio.go` answers them in front of the SDK's stdio transport. The content below `skills/terramate-best-practices/` is vendored from `terramate-io/agent-skills` with `make skills/sync`; never edit it by hand.
 - `types/` defines shared interfaces and structs used across the project.
 
 ## Build, Test, and Development Commands
@@ -43,6 +44,11 @@
 - `make docker/build` - Build Docker image tagged with version and latest
 - `make docker/push` - Push Docker image to registry (requires GITHUB_TOKEN and GITHUB_USER)
 - `make docker/login` - Login to GitHub Container Registry
+
+### Skill Commands
+
+- `make skills/sync` - Vendor the `terramate-best-practices` skill from `terramate-io/agent-skills` at the tag set in `AGENT_SKILLS_VERSION` (Makefile) into `skills/`
+- `make skills/check` - Check that `skills/` matches the pinned tag (needs network)
 
 ### Utility Commands
 - `make info` - Display build and Docker information

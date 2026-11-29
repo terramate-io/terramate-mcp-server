@@ -4,18 +4,24 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/terramate-io/terramate-mcp-server/internal/version"
 	"github.com/terramate-io/terramate-mcp-server/sdk/terramate"
+	"github.com/terramate-io/terramate-mcp-server/skills"
 	"github.com/terramate-io/terramate-mcp-server/tools"
 )
+
+// serverName is the name this server reports to MCP clients.
+const serverName = "terramate-mcp-server"
 
 // Server implements the MCP server to extend its functionality
 type Server struct {
 	mcp          *server.MCPServer
 	toolHandlers *tools.ToolHandlers
+	skills       *skills.Handler
 	config       *Config
 	jwtCred      *terramate.JWTCredential // Store JWT credential for cleanup
 }
@@ -88,9 +94,16 @@ func newServer(config *Config) (*Server, error) {
 
 	// Create MCP server
 	s.mcp = server.NewMCPServer(
-		"terramate-mcp-server",
+		serverName,
 		version.Version,
 		server.WithToolCapabilities(false),
+		server.WithResourceCapabilities(false, false),
+		// The only resources are the embedded skill files. They are the same for
+		// every user and change only with a new server version.
+		server.WithMethodCacheHints(mcp.MethodResourcesList, skills.CacheTTLMs, mcp.CacheScopePublic),
+		server.WithMethodCacheHints(mcp.MethodResourcesRead, skills.CacheTTLMs, mcp.CacheScopePublic),
+		// Declare the MCP Skills extension. Its methods are answered in serveStdio.
+		server.WithExtensions(map[string]any{skills.ExtensionID: skills.ExtensionCapability()}),
 		server.WithLogging(),
 		// server.WithInstructions(instructions.Get()),
 	)
@@ -99,6 +112,23 @@ func newServer(config *Config) (*Server, error) {
 	s.mcp.AddTools(toolHandlers.Tools()...)
 	for _, tool := range toolHandlers.Tools() {
 		log.Printf("Registered MCP tool: %s", tool.Tool.Name)
+	}
+
+	// Register the embedded agent skills as MCP resources (skill://<name>/...)
+	skillResources, err := skills.Resources()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load embedded skills: %w", err)
+	}
+	s.mcp.AddResources(skillResources...)
+	log.Printf("Registered %d MCP skill resources", len(skillResources))
+
+	// Answers skills/list and skills/get of the MCP Skills extension
+	s.skills, err = skills.NewHandler(serverName, version.Version)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load embedded skills: %w", err)
+	}
+	for _, entry := range s.skills.Entries() {
+		log.Printf("Registered MCP skill: %s", entry.URI)
 	}
 
 	return s, nil
@@ -127,7 +157,7 @@ func (s *Server) start(ctx context.Context) error {
 	// Start server in a goroutine so we can handle context cancellation
 	errChan := make(chan error, 1)
 	go func() {
-		errChan <- server.ServeStdio(s.mcp)
+		errChan <- serveStdio(ctx, s.mcp, s.skills, os.Stdin, os.Stdout)
 	}()
 
 	// Wait for context cancellation or server error
