@@ -858,6 +858,16 @@ How a host finds and loads the skill:
 
 Hosts that support the extension list the skill on their own and verify each file against the manifest before loading it. The extension is specified for protocol revision `2026-07-28`. The server declares it and answers both methods on older revisions as well, and any client can list and read the files as ordinary MCP resources. All resources have the MIME type `text/markdown`.
 
+#### Using the skill in Claude Code
+
+Claude Code lists skills from MCP servers as `<server>:<skill>`. With this server configured under the name `terramate`, the skill appears as `terramate:terramate-best-practices` in the `/` menu and in `/skills`. According to the [Claude Code documentation](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers), MCP skills are in public beta and need:
+
+- Claude Code v2.1.331 or later
+- An interactive session in the terminal or the desktop app. `claude -p`, the Agent SDK, GitHub Actions and cloud sessions do not load MCP skills
+- A plan on which the feature is available. On Team and Enterprise plans an organization admin has to turn it on
+
+Where a host does not load MCP skills, the assistant can still read the files as resources.
+
 An assistant reads `SKILL.md` first and then only the rule files it needs, for example:
 
 ```
