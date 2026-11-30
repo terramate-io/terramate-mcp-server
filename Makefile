@@ -50,6 +50,9 @@ endif
 GOTOOLCHAIN ?= go$(GO_VERSION)
 GOLANGCI_LINT_TOOLCHAIN ?= go$(GO_VERSION)
 
+# Tag of terramate-io/agent-skills that the embedded Terramate skill is vendored from
+AGENT_SKILLS_VERSION ?= v1.2.1
+
 # Test flags
 TEST_FLAGS := -v -race -coverprofile=coverage.out -timeout=10m
 # TODO: Set to a real number when we implemented tests
@@ -57,7 +60,7 @@ COVERAGE_MIN := 0
 
 .PHONY: all build build/dev docker/build docker/push docker/login clean test test/coverage test/race \
         lint lint/fix fmt fmt/check vet check deps verify tidy/check install uninstall \
-        run dev docker/run help info ci ci/lint ci/test ci/build clean/all test/short
+        run dev docker/run help info ci ci/lint ci/test ci/build clean/all test/short skills/sync skills/check
 
 ## Build targets
 
@@ -164,6 +167,16 @@ tidy/check: ## Check if go.mod and go.sum are tidy
 	@$(GOMOD) tidy
 	@git diff --exit-code go.mod go.sum || (echo "❌ go.mod or go.sum not tidy. Run 'make deps'" && exit 1)
 	@echo "✅ go.mod and go.sum are tidy"
+
+## Skill targets
+
+skills/sync: ## Vendor the Terramate agent skill at AGENT_SKILLS_VERSION into skills/
+	@./scripts/sync-skills.sh $(AGENT_SKILLS_VERSION)
+	@echo "✅ Skills vendored from agent-skills $(AGENT_SKILLS_VERSION)"
+
+skills/check: ## Check that skills/ matches agent-skills at AGENT_SKILLS_VERSION without changing it (needs network)
+	@./scripts/sync-skills.sh --check $(AGENT_SKILLS_VERSION)
+	@echo "✅ skills/ matches agent-skills $(AGENT_SKILLS_VERSION)"
 
 ## Install targets
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -40,6 +41,21 @@ var (
 	}
 )
 
+// classifyServerExit turns the error the server stopped with into a log line
+// and the error the process exits with.
+func classifyServerExit(err error) (reason string, exitErr error) {
+	switch {
+	case err == nil:
+		// The client closed stdin: a stdio server ends with its client.
+		return "Client disconnected, shutting down...", nil
+	case errors.Is(err, context.Canceled):
+		// The signal and the canceled server raced: this is a normal shutdown.
+		return "Received signal, shutting down...", nil
+	default:
+		return "Server error, shutting down...", err
+	}
+}
+
 func main() {
 	app := &cli.App{
 		Name:        "terramate-mcp-server",
@@ -74,17 +90,17 @@ func main() {
 
 			errChan := make(chan error, 1)
 			go func() {
-				if err := server.start(ctx); err != nil {
-					errChan <- err
-				}
+				errChan <- server.start(ctx)
 			}()
 
 			var serverErr error
 			select {
 			case <-ctx.Done():
 				log.Println("Received signal, shutting down...")
-			case serverErr = <-errChan:
-				log.Println("Server error, shutting down...")
+			case err := <-errChan:
+				var reason string
+				reason, serverErr = classifyServerExit(err)
+				log.Println(reason)
 				stop()
 			}
 

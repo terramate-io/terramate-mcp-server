@@ -1,0 +1,4 @@
+# The vendored skill files are embedded in the binary and published with SHA-256
+# digests. Check them out with LF line endings on every platform, so that a build
+# on Windows serves the same bytes as the upstream skill.
+skills/terramate-best-practices/** text eol=lf
