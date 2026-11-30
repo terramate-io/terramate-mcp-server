@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-11-30
+
 ### Added
 - Serve the `terramate-best-practices` agent skill through the MCP Skills extension (`io.modelcontextprotocol/skills`): `skills/list` and `skills/get` return the skill with a manifest of SHA-256 digests, and the files are read as `skill://terramate-best-practices/...` resources
 - Embed the skill (`SKILL.md` and 24 rule files) in the binary, vendored from `terramate-io/agent-skills` v1.2.1
@@ -130,7 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automated Docker image publishing to GitHub Container Registry
 - Documentation and usage examples
 
-[unreleased]: https://github.com/terramate-io/terramate-mcp-server/compare/v0.0.7...HEAD
+[unreleased]: https://github.com/terramate-io/terramate-mcp-server/compare/v0.0.8...HEAD
+[0.0.8]: https://github.com/terramate-io/terramate-mcp-server/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/terramate-io/terramate-mcp-server/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/terramate-io/terramate-mcp-server/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/terramate-io/terramate-mcp-server/compare/v0.0.4...v0.0.5
